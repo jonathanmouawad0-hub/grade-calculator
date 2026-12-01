@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>My Grade Calculator</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#182235;background:#f3f5fa}
+*{box-sizing:border-box}body{margin:0;padding:18px 12px 42px}main{max-width:900px;margin:auto}
+header{padding:8px 2px 18px}h1{font-size:clamp(27px,6vw,38px);margin:0 0 6px;letter-spacing:-.7px}header p{margin:0;color:#68748a;font-size:14px}
+.summary{background:#111c2e;color:white;border-radius:18px;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.summary small{display:block;color:#bac5d8;font-size:12px;margin-bottom:7px}.summary strong{font-size:clamp(23px,5vw,31px);font-weight:750}
+.formula{background:#eaf0ff;border:1px solid #d9e4ff;color:#30476f;border-radius:14px;padding:14px;font-size:13px;line-height:1.65;margin-bottom:16px}
+.formula code{font-family:inherit;font-weight:750;color:#1e3f82}
+.subject{background:white;border:1px solid #e3e8f1;border-radius:16px;padding:15px;margin:13px 0;box-shadow:0 4px 16px #15213a08}
+.subject-head{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:9px;align-items:end;margin-bottom:12px}
+label{font-size:12px;font-weight:700;color:#657189;display:block;margin-bottom:6px}
+input{width:100%;min-width:0;border:1px solid #d8dfeb;border-radius:9px;padding:10px;font:inherit;background:white;color:#182235}
+input:focus{outline:2px solid #9bb8ff;border-color:#6089ef}
+.subject-name{font-size:16px;font-weight:750}.coeff{width:100%}
+.groups{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.group{background:#f7f8fc;border-radius:12px;padding:11px}
+.group-title{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:750;font-size:14px;margin-bottom:9px}
+.grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px}
+.grade-wrap{position:relative}.grade-wrap input{padding:10px 25px 10px 8px}
+.remove-grade{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#929caf;font-size:19px;padding:2px 4px}
+button{border:0;border-radius:9px;padding:9px 11px;font:inherit;font-weight:700;cursor:pointer}
+.add{background:#e8efff;color:#2857b8;font-size:12px;white-space:nowrap}
+.delete{background:#fff0f0;color:#b83a3a;font-size:12px;padding:9px}
+.muted{color:#68748a;font-size:12px;margin-top:8px}
+.empty{color:#929caf;font-size:12px;padding:5px 0}
+.result{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #e8ebf2;margin-top:13px;padding-top:12px}
+.result small{display:block;color:#68748a;font-size:11px;margin-bottom:4px}.result strong{font-size:19px}
+.result .right{text-align:right}
+.add-subject{background:#245de8;color:white;width:100%;padding:14px;margin:5px 0 12px}
+.footer{color:#748096;font-size:12px;line-height:1.6;text-align:center}
+@media(max-width:560px){body{padding:14px 10px 32px}.subject{padding:12px}.subject-head{grid-template-columns:minmax(0,1fr) 86px;}.subject-head .delete{grid-column:2;justify-self:stretch}.groups{grid-template-columns:1fr}.summary{padding:15px}.result strong{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>My Grade Calculator</h1><p>Enter your quiz and test grades, then set each subject's coefficient.</p></header>
+<section class="summary">
+  <div><small>Overall average /20</small><strong id="overall">—</strong></div>
+  <div><small>Coefficients counted</small><strong id="totalCoeff">0</strong></div>
+</section>
+<div class="formula">
+  <b>Exact calculation:</b><br>
+  Quiz average = <code>sum of quizzes ÷ number of quizzes</code><br>
+  Test average = <code>sum of tests ÷ number of tests</code><br>
+  Subject contribution = <code>(quiz average × 0.4, if quizzes exist) + (test average × 0.6, if tests exist)</code><br>
+  Weighted subject points = <code>subject contribution × subject coefficient</code><br>
+  Overall average = <code>sum of weighted subject points ÷ sum of all subject coefficients</code><br>
+  <span>Quiz-only and test-only subjects count too. A missing category contributes zero; its weight is not redistributed.</span>
+</div>
+<div id="subjects"></div>
+<button class="add-subject" id="addSubject">＋ Add a subject</button>
+<p class="footer">All grades are out of 20. Quiz and test weights are fixed at 40% and 60%. You can change every subject name and coefficient. Your entries are saved on this device automatically.</p>
+</main>
+<script>
+const subjectsEl=document.getElementById('subjects');
+const STORAGE_KEY='my-grade-calculator-v3';
+let nextId=1;
+function makeSubject(name='New subject',coefficient=1){return {id:nextId++,name,coefficient,quizzes:[],tests:[]};}
+let subjects=[];
+try{
+ const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+ if(Array.isArray(saved)&&saved.length){subjects=saved;nextId=Math.max(0,...subjects.map(s=>Number(s.id)||0))+1;}
+}catch(e){}
+if(!subjects.length){
+ const names=['Subject 1','Subject 2','Subject 3','Subject 4','Subject 5','Subject 6','Subject 7','Subject 8','Subject 9','Subject 10','Subject 11','Subject 12'];
+ subjects=names.map(n=>makeSubject(n,1));
+}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(subjects));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function average(values){
+ const nums=values.map(Number).filter(x=>Number.isFinite(x)&&x>=0&&x<=20);
+ return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:null;
+}
+function subjectAverage(s){
+ const q=average(s.quizzes),t=average(s.tests);
+ if(q===null&&t===null)return null;
+ return (q===null?0:q*.4)+(t===null?0:t*.6);
+}
+function fmt(n){return n===null||!Number.isFinite(n)?'—':n.toFixed(2).replace(/\.00$/,'');}
+function updateSummary(){
+ let weightedTotal=0,countedCoefficients=0;
+ subjects.forEach(s=>{
+  const a=subjectAverage(s),c=Math.max(0,Number(s.coefficient)||0);
+  if(c>0){weightedTotal+=(a===null?0:a)*c;countedCoefficients+=c;}
+ });
+ document.getElementById('overall').textContent=countedCoefficients?fmt(weightedTotal/countedCoefficients)+'/20':'—';
+ document.getElementById('totalCoeff').textContent=fmt(countedCoefficients);
+ [...subjectsEl.children].forEach((card,i)=>{
+  const s=subjects[i];if(!s)return;
+  const q=average(s.quizzes),t=average(s.tests),a=subjectAverage(s);
+  card.querySelector('.quiz-average').textContent='Quiz average: '+fmt(q)+(q===null?'':' /20');
+  card.querySelector('.test-average').textContent='Test average: '+fmt(t)+(t===null?'':' /20');
+  card.querySelector('.subject-average').textContent=fmt(a)+(a===null?'':' /20');
+  card.querySelector('.weighted-points').textContent=a===null?'—':fmt(a*(Number(s.coefficient)||0));
+ });
+ save();
+}
+function render(){
+ subjectsEl.innerHTML='';
+ subjects.forEach(s=>{
+  const card=document.createElement('section');card.className='subject';
+  card.innerHTML=`
+   <div class="subject-head">
+    <div><label>Subject</label><input class="subject-name" value="${esc(s.name)}" aria-label="Subject name"></div>
+    <div><label>Coefficient</label><input class="coeff" type="number" min="0" step="0.1" value="${Number(s.coefficient)||0}" aria-label="Subject coefficient"></div>
+    <button class="delete" type="button">Delete</button>
+   </div>
+   <div class="groups">
+    <div class="group">
+     <div class="group-title"><span>Quizzes <span class="muted">(× 0.4)</span></span><button class="add add-quiz" type="button">＋ Add</button></div>
+     <div class="grades quiz-grades"></div><div class="muted quiz-average"></div>
+    </div>
+    <div class="group">
+     <div class="group-title"><span>Tests <span class="muted">(× 0.6)</span></span><button class="add add-test" type="button">＋ Add</button></div>
+     <div class="grades test-grades"></div><div class="muted test-average"></div>
+    </div>
+   </div>
+   <div class="result">
+    <div><small>Subject average (before coefficient)</small><strong class="subject-average">—</strong></div>
+    <div class="right"><small>Subject average × coefficient</small><strong class="weighted-points">—</strong></div>
+   </div>`;
+  function addGradeInputs(arr,box,type){
+   box.innerHTML='';
+   if(!arr.length)box.innerHTML='<div class="empty">No grades added yet.</div>';
+   arr.forEach((v,i)=>{
+    const wrap=document.createElement('div');wrap.className='grade-wrap';
+    wrap.innerHTML=`<input type="number" min="0" max="20" step="0.01" placeholder="${type} ${i+1}" value="${v}" aria-label="${type} grade ${i+1}"><button class="remove-grade" type="button" aria-label="Remove grade">×</button>`;
+    wrap.querySelector('input').addEventListener('input',e=>{arr[i]=e.target.value===''?'':Number(e.target.value);updateSummary();});
+    wrap.querySelector('button').addEventListener('click',()=>{arr.splice(i,1);render();});
+    box.appendChild(wrap);
+   });
+  }
+  addGradeInputs(s.quizzes,card.querySelector('.quiz-grades'),'Quiz');
+  addGradeInputs(s.tests,card.querySelector('.test-grades'),'Test');
+  card.querySelector('.subject-name').addEventListener('input',e=>{s.name=e.target.value;save();});
+  card.querySelector('.coeff').addEventListener('input',e=>{s.coefficient=e.target.value===''?0:Number(e.target.value);updateSummary();});
+  card.querySelector('.add-quiz').addEventListener('click',()=>{s.quizzes.push('');render();});
+  card.querySelector('.add-test').addEventListener('click',()=>{s.tests.push('');render();});
+  card.querySelector('.delete').addEventListener('click',()=>{if(confirm('Delete this subject and all its grades?')){subjects=subjects.filter(x=>x.id!==s.id);render();}});
+  subjectsEl.appendChild(card);
+ });
+ updateSummary();
+}
+document.getElementById('addSubject').addEventListener('click',()=>{subjects.push(makeSubject());render();});
+render();
+</script>
+</body>
+</html>
