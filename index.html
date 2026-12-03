@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="A simple grade calculator with 40% quiz, 60% test weighting and subject coefficients.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
+  <title>My Grade Calculator</title>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#182235;background:#f3f5fa}
+    *{box-sizing:border-box}body{margin:0;padding:18px 12px 42px}main{max-width:900px;margin:auto}
+    header{padding:8px 2px 18px}h1{font-size:clamp(27px,6vw,38px);margin:0 0 6px;letter-spacing:-.7px}header p{margin:0;color:#68748a;font-size:14px}
+    .summary{background:#111c2e;color:white;border-radius:18px;padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+    .summary small{display:block;color:#bac5d8;font-size:12px;margin-bottom:7px}.summary strong{font-size:clamp(23px,5vw,31px);font-weight:750}
+    .formula{background:#eaf0ff;border:1px solid #d9e4ff;color:#30476f;border-radius:14px;padding:14px;font-size:13px;line-height:1.65;margin-bottom:16px}
+    .formula code{font-family:inherit;font-weight:750;color:#1e3f82}
+    .subject{background:white;border:1px solid #e3e8f1;border-radius:16px;padding:15px;margin:13px 0;box-shadow:0 4px 16px #15213a08}
+    .subject-head{display:grid;grid-template-columns:minmax(0,1fr) 100px auto;gap:9px;align-items:end;margin-bottom:12px}
+    label{font-size:12px;font-weight:700;color:#657189;display:block;margin-bottom:6px}
+    input{width:100%;min-width:0;border:1px solid #d8dfeb;border-radius:9px;padding:10px;font:inherit;background:white;color:#182235}
+    input:focus{outline:2px solid #9bb8ff;border-color:#6089ef}
+    input:invalid{border-color:#d65a5a}
+    .subject-name{font-size:16px;font-weight:750}
+    .groups{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+    .group{background:#f7f8fc;border-radius:12px;padding:11px}
+    .group-title{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:750;font-size:14px;margin-bottom:9px}
+    .grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px}
+    .grade-wrap{position:relative}.grade-wrap input{padding:10px 25px 10px 8px}
+    .remove-grade{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#929caf;font-size:19px;padding:2px 4px}
+    button{border:0;border-radius:9px;padding:9px 11px;font:inherit;font-weight:700;cursor:pointer}
+    button:focus-visible{outline:3px solid #9bb8ff;outline-offset:2px}
+    .add{background:#e8efff;color:#2857b8;font-size:12px;white-space:nowrap}
+    .delete{background:#fff0f0;color:#b83a3a;font-size:12px;padding:9px}
+    .muted{color:#68748a;font-size:12px;margin-top:8px}
+    .empty{color:#929caf;font-size:12px;padding:5px 0}
+    .result{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #e8ebf2;margin-top:13px;padding-top:12px}
+    .result small{display:block;color:#68748a;font-size:11px;margin-bottom:4px}.result strong{font-size:19px}
+    .result .right{text-align:right}
+    .add-subject{background:#245de8;color:white;width:100%;padding:14px;margin:5px 0 12px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+    .secondary{background:#e8edf6;color:#34425b}
+    .danger{background:#fff0f0;color:#b83a3a}
+    .footer{color:#748096;font-size:12px;line-height:1.6;text-align:center}
+    .status{text-align:center;color:#68748a;font-size:12px;min-height:18px}
+    @media(max-width:560px){body{padding:14px 10px 32px}.subject{padding:12px}.subject-head{grid-template-columns:minmax(0,1fr) 86px}.subject-head .delete{grid-column:2;justify-self:stretch}.groups{grid-template-columns:1fr}.summary{padding:15px}.result strong{font-size:18px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>My Grade Calculator</h1><p>Enter your quiz and test grades, then set each subject's coefficient.</p></header>
+  <section class="summary" aria-live="polite">
+    <div><small>Overall average /20</small><strong id="overall">—</strong></div>
+    <div><small>Coefficients counted</small><strong id="totalCoeff">0</strong></div>
+  </section>
+  <div class="formula">
+    <b>Your calculation:</b><br>
+    Quiz average = <code>sum of valid quiz grades ÷ number of valid quiz grades</code><br>
+    Test average = <code>sum of valid test grades ÷ number of valid test grades</code><br>
+    Subject contribution = <code>(quiz average × 0.40) + (test average × 0.60)</code><br>
+    Weighted subject points = <code>subject contribution × subject coefficient</code><br>
+    Overall average = <code>sum of weighted subject points ÷ sum of subject coefficients</code><br>
+    <span>A missing quiz or test category contributes zero; its weight is not redistributed. A subject with no grades yet also contributes zero until grades are entered.</span>
+  </div>
+
+  <div id="subjects"></div>
+  <button class="add-subject" id="addSubject" type="button">＋ Add a subject</button>
+  <div class="toolbar">
+    <button class="secondary" id="exportBtn" type="button">Export backup</button>
+    <button class="secondary" id="importBtn" type="button">Import backup</button>
+    <button class="danger" id="resetBtn" type="button">Reset all</button>
+    <input id="importFile" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="status" id="saveStatus" role="status">Saved on this device automatically.</p>
+  <p class="footer">All grades must be out of 20. Quiz and test weights are fixed at 40% and 60%. Change subject names and coefficients as needed. Export a backup before changing devices or browsers.</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const subjectsEl = $('subjects');
+  const STORAGE_KEY = 'my-grade-calculator-v4';
+  const LEGACY_KEYS = ['my-grade-calculator-v3'];
+  let nextId = 1;
+  let subjects = [];
+
+  function makeSubject(name = 'New subject', coefficient = 1) {
+    return { id: nextId++, name, coefficient, quizzes: [], tests: [] };
+  }
+  function normalizeSubject(s) {
+    return {
+      id: Number(s.id) || nextId++,
+      name: String(s.name ?? 'Subject'),
+      coefficient: Math.max(0, Number(s.coefficient) || 0),
+      quizzes: Array.isArray(s.quizzes) ? s.quizzes.map(cleanGrade) : [],
+      tests: Array.isArray(s.tests) ? s.tests.map(cleanGrade) : []
+    };
+  }
+  function cleanGrade(v) {
+    if (v === '' || v === null || v === undefined) return '';
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 20 ? n : '';
+  }
+  function load() {
+    for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : parsed.subjects;
+        if (Array.isArray(arr) && arr.length) {
+          subjects = arr.map(normalizeSubject);
+          nextId = Math.max(0, ...subjects.map(s => Number(s.id) || 0)) + 1;
+          return;
+        }
+      } catch (_) {}
+    }
+    const names = ['Subject 1','Subject 2','Subject 3','Subject 4','Subject 5','Subject 6',
+      'Subject 7','Subject 8','Subject 9','Subject 10','Subject 11','Subject 12'];
+    subjects = names.map(name => makeSubject(name, 1));
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects));
+      $('saveStatus').textContent = 'Saved on this device automatically.';
+    } catch (_) {
+      $('saveStatus').textContent = 'Could not save locally. Please export a backup.';
+    }
+  }
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+  function average(values) {
+    const valid = values.map(cleanGrade).filter(v => v !== '');
+    return valid.length ? valid.reduce((sum, v) => sum + v, 0) / valid.length : null;
+  }
+  function subjectAverage(s) {
+    const q = average(s.quizzes);
+    const t = average(s.tests);
+    if (q === null && t === null) return null;
+    return (q === null ? 0 : q * 0.40) + (t === null ? 0 : t * 0.60);
+  }
+  function fmt(n) {
+    return n === null || !Number.isFinite(n) ? '—' : n.toFixed(2).replace(/\.00$/, '');
+  }
+  function updateSummary() {
+    let weightedTotal = 0;
+    let coefficientTotal = 0;
+    for (const s of subjects) {
+      const coefficient = Math.max(0, Number(s.coefficient) || 0);
+      if (coefficient > 0) {
+        weightedTotal += (subjectAverage(s) ?? 0) * coefficient;
+        coefficientTotal += coefficient;
+      }
+    }
+    $('overall').textContent = coefficientTotal ? fmt(weightedTotal / coefficientTotal) + '/20' : '—';
+    $('totalCoeff').textContent = fmt(coefficientTotal);
+
+    [...subjectsEl.children].forEach((card, i) => {
+      const s = subjects[i];
+      if (!s) return;
+      const q = average(s.quizzes), t = average(s.tests), a = subjectAverage(s);
+      card.querySelector('.quiz-average').textContent = 'Quiz average: ' + fmt(q) + (q === null ? '' : ' /20');
+      card.querySelector('.test-average').textContent = 'Test average: ' + fmt(t) + (t === null ? '' : ' /20');
+      card.querySelector('.subject-average').textContent = fmt(a) + (a === null ? '' : ' /20');
+      card.querySelector('.weighted-points').textContent = a === null ? '—' : fmt(a * (Number(s.coefficient) || 0));
+    });
+    save();
+  }
+  function addGradeInputs(arr, box, type) {
+    box.innerHTML = '';
+    if (!arr.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'No grades added yet.';
+      box.appendChild(empty);
+    }
+    arr.forEach((value, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'grade-wrap';
+      const input = document.createElement('input');
+      input.type = 'number'; input.min = '0'; input.max = '20'; input.step = '0.01';
+      input.placeholder = type + ' ' + (i + 1);
+      input.setAttribute('aria-label', type + ' grade ' + (i + 1));
+      input.value = value === '' ? '' : value;
+      input.addEventListener('input', () => {
+        const raw = input.value;
+        if (raw === '') arr[i] = '';
+        else {
+          const n = Number(raw);
+          if (Number.isFinite(n) && n >= 0 && n <= 20) arr[i] = n;
+        }
+        updateSummary();
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'remove-grade';
+      remove.textContent = '×'; remove.setAttribute('aria-label', 'Remove ' + type.toLowerCase() + ' grade');
+      remove.addEventListener('click', () => { arr.splice(i, 1); render(); });
+      wrap.append(input, remove);
+      box.appendChild(wrap);
+    });
+  }
+  function render() {
+    subjectsEl.innerHTML = '';
+    subjects.forEach(s => {
+      const card = document.createElement('section');
+      card.className = 'subject';
+      card.innerHTML = `
+        <div class="subject-head">
+          <div><label>Subject</label><input class="subject-name" aria-label="Subject name" value="${esc(s.name)}"></div>
+          <div><label>Coefficient</label><input class="coeff" type="number" min="0" step="0.1" aria-label="Subject coefficient" value="${Number(s.coefficient)||0}"></div>
+          <button class="delete" type="button">Delete</button>
+        </div>
+        <div class="groups">
+          <div class="group">
+            <div class="group-title"><span>Quizzes <span class="muted">(× 0.40)</span></span><button class="add add-quiz" type="button">＋ Add</button></div>
+            <div class="grades quiz-grades"></div><div class="muted quiz-average"></div>
+          </div>
+          <div class="group">
+            <div class="group-title"><span>Tests <span class="muted">(× 0.60)</span></span><button class="add add-test" type="button">＋ Add</button></div>
+            <div class="grades test-grades"></div><div class="muted test-average"></div>
+          </div>
+        </div>
+        <div class="result">
+          <div><small>Subject average (before coefficient)</small><strong class="subject-average">—</strong></div>
+          <div class="right"><small>Subject average × coefficient</small><strong class="weighted-points">—</strong></div>
+        </div>`;
+      addGradeInputs(s.quizzes, card.querySelector('.quiz-grades'), 'Quiz');
+      addGradeInputs(s.tests, card.querySelector('.test-grades'), 'Test');
+      card.querySelector('.subject-name').addEventListener('input', e => { s.name = e.target.value; save(); });
+      card.querySelector('.coeff').addEventListener('input', e => {
+        s.coefficient = Math.max(0, Number(e.target.value) || 0); updateSummary();
+      });
+      card.querySelector('.add-quiz').addEventListener('click', () => { s.quizzes.push(''); render(); });
+      card.querySelector('.add-test').addEventListener('click', () => { s.tests.push(''); render(); });
+      card.querySelector('.delete').addEventListener('click', () => {
+        if (confirm('Delete this subject and all its grades?')) {
+          subjects = subjects.filter(x => x.id !== s.id); render();
+        }
+      });
+      subjectsEl.appendChild(card);
+    });
+    updateSummary();
+  }
+
+  $('addSubject').addEventListener('click', () => { subjects.push(makeSubject()); render(); });
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({version:4, subjects}, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'grade-calculator-backup.json';
+    a.click(); URL.revokeObjectURL(url);
+  });
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : parsed.subjects;
+      if (!Array.isArray(arr)) throw new Error('Invalid backup');
+      subjects = arr.map(normalizeSubject);
+      nextId = Math.max(0, ...subjects.map(s => Number(s.id) || 0)) + 1;
+      render();
+      $('saveStatus').textContent = 'Backup imported and saved.';
+    } catch (_) { alert('That backup file is not valid.'); }
+    e.target.value = '';
+  });
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('Reset all subjects and grades? This cannot be undone unless you exported a backup.')) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    nextId = 1;
+    subjects = Array.from({length:12}, (_,i) => makeSubject('Subject ' + (i+1), 1));
+    render();
+  });
+
+  load();
+  render();
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js')
+        .catch(err => console.warn('Service worker registration failed:', err));
+    });
+  }
+})();
+</script>
+</body>
+</html>
